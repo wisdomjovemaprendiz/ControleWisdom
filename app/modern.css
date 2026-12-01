@@ -5213,6 +5213,16 @@ button.secondary {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
+.occurrence-option-group {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+
+.occurrence-option-group legend {
+  font-size: 14px;
+}
+
 .occurrence-options label {
   display: flex;
   gap: 9px;
@@ -5822,7 +5832,7 @@ button.secondary {
   color: #614879;
 }
 .individual-occurrence-dialog {
-  width: min(510px, calc(100vw - 28px));
+  width: min(700px, calc(100vw - 28px));
 }
 .occurrence-dialog-student {
   display: flex;
@@ -5834,10 +5844,6 @@ button.secondary {
 .individual-occurrence-dialog .occurrence-body {
   padding: 0;
   gap: 18px;
-}
-.individual-occurrence-dialog .occurrence-options {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
 }
 .individual-occurrence-dialog .occurrence-options label {
   display: flex;

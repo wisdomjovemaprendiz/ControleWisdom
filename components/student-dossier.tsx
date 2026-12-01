@@ -8,7 +8,14 @@ import { studentOccurrences } from "@/lib/occurrences";
 import { OccurrenceHistory } from "./lesson-occurrences";
 import { StudentAvatar } from "./student-avatar";
 import { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, Download, MessageCircle, Pencil, X } from "lucide-react";
+import {
+  Archive,
+  ArrowUpRight,
+  Download,
+  MessageCircle,
+  Pencil,
+  X,
+} from "lucide-react";
 import {
   type Store,
   type Student,
@@ -23,6 +30,7 @@ export function StudentDossier({
   progressStore,
   onClose,
   onEdit,
+  onArchive,
   onMessage,
   onPdf,
   onCourseReview,
@@ -35,6 +43,7 @@ export function StudentDossier({
   progressStore?: Store;
   onClose: () => void;
   onEdit: () => void;
+  onArchive?: () => void;
   onMessage: () => void;
   onCourseReview?: () => void;
   onPdf: (audience: "internal" | "family") => void;
@@ -384,6 +393,11 @@ export function StudentDossier({
           <button className="secondary" onClick={onEdit} disabled={!canEdit}>
             <Pencil size={15} /> Editar matrícula
           </button>
+          {onArchive && (
+            <button className="secondary" onClick={onArchive}>
+              <Archive size={15} /> Arquivar aluno
+            </button>
+          )}
           {onGroup && (
             <button className="secondary" onClick={onGroup}>
               Grupo da turma

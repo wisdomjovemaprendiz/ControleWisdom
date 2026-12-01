@@ -1412,6 +1412,36 @@ test("esquema de produção: contas, fotos privadas e análise diária", async (
         (await db.query("select * from public.occurrences")).rows.length,
         2,
       );
+      await db.exec("reset role");
+      await db.exec(
+        readFileSync(
+          new URL(
+            "../supabase/018_positive_lesson_occurrences.sql",
+            import.meta.url,
+          ),
+          "utf8",
+        ),
+      );
+      await as(2);
+      assert.deepEqual(
+        (
+          await db.query<{ codes: string[] }>(
+            "select codes from public.occurrences where id=$1",
+            [id(991)],
+          )
+        ).rows[0].codes,
+        ["phone", "task"],
+      );
+      occurrences[1].codes.push(
+        "active_participation",
+        "peer_support",
+        "punctuality",
+        "task_autonomy",
+        "learning_progress",
+        "initiative",
+        "respectful_listening",
+        "constructive_feedback",
+      );
       await db.query("select public.save_lesson_attendance($1,$2)", [
         JSON.stringify({ ...lesson, teacher_id: id(2), occurrences }),
         JSON.stringify(marks),
@@ -1419,6 +1449,15 @@ test("esquema de produção: contas, fotos privadas e análise diária", async (
       assert.equal(
         (await db.query("select * from public.occurrences")).rows.length,
         2,
+      );
+      assert.deepEqual(
+        (
+          await db.query<{ codes: string[] }>(
+            "select codes from public.occurrences where id=$1",
+            [id(991)],
+          )
+        ).rows[0].codes,
+        occurrences[1].codes,
       );
       await assert.rejects(
         db.query("select public.save_lesson_attendance($1,$2)", [

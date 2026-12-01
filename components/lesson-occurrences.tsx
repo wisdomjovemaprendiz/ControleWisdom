@@ -4,7 +4,16 @@ import { StudentAvatar } from "./student-avatar";
 import { useState } from "react";
 import type { LessonOccurrence, Student, Store } from "@/lib/domain";
 import { studentDisplayName, displayDate } from "@/lib/domain";
-import { occurrenceOptions, occurrenceText } from "@/lib/occurrences";
+import {
+  attentionOccurrenceOptions,
+  occurrenceText,
+  positiveOccurrenceOptions,
+} from "@/lib/occurrences";
+
+const occurrenceGroups = [
+  { title: "Ocorrências positivas", options: positiveOccurrenceOptions },
+  { title: "Pontos de atenção", options: attentionOccurrenceOptions },
+];
 export type OccurrenceDraft = Pick<
   LessonOccurrence,
   "id" | "student_id" | "codes" | "notes"
@@ -23,22 +32,27 @@ export function OccurrenceFields({
       <fieldset>
         <legend>Marque as situações observadas</legend>
         <div className="occurrence-options">
-          {occurrenceOptions.map(([code, title]) => (
-            <label key={code}>
-              <input
-                type="checkbox"
-                checked={codes.includes(code)}
-                onChange={(event) =>
-                  onChange(
-                    event.target.checked
-                      ? [...codes, code]
-                      : codes.filter((id) => id !== code),
-                    notes,
-                  )
-                }
-              />
-              {title}
-            </label>
+          {occurrenceGroups.map(({ title, options }) => (
+            <fieldset className="occurrence-option-group" key={title}>
+              <legend>{title}</legend>
+              {options.map(([code, label]) => (
+                <label key={code}>
+                  <input
+                    type="checkbox"
+                    checked={codes.includes(code)}
+                    onChange={(event) =>
+                      onChange(
+                        event.target.checked
+                          ? [...codes, code]
+                          : codes.filter((id) => id !== code),
+                        notes,
+                      )
+                    }
+                  />
+                  {label}
+                </label>
+              ))}
+            </fieldset>
           ))}
         </div>
       </fieldset>

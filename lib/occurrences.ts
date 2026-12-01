@@ -1,5 +1,5 @@
 import type { Store, LessonOccurrence } from "./domain";
-export const occurrenceOptions = [
+export const attentionOccurrenceOptions = [
   ["phone", "Uso excessivo do celular"],
   ["talk", "Conversa excessiva"],
   ["lateness", "Atrasos recorrentes"],
@@ -11,8 +11,22 @@ export const occurrenceOptions = [
   ["participation", "Baixa participação na atividade"],
   ["equipment", "Uso inadequado de equipamentos"],
   ["support", "Necessidade de apoio para retomar a atividade"],
-  ["collaboration", "Colaboração e participação positiva"],
 ] as const;
+export const positiveOccurrenceOptions = [
+  ["collaboration", "Colaboração e participação positiva"],
+  ["active_participation", "Participou ativamente da aula"],
+  ["peer_support", "Ajudou colegas nas atividades"],
+  ["punctuality", "Manteve a pontualidade nas aulas"],
+  ["task_autonomy", "Realizou a atividade com autonomia"],
+  ["learning_progress", "Demonstrou avanço no conteúdo ou na prática"],
+  ["initiative", "Tomou iniciativa para resolver dificuldades"],
+  ["respectful_listening", "Escutou os colegas e respeitou os turnos de fala"],
+  ["constructive_feedback", "Aplicou as orientações recebidas"],
+] as const;
+export const occurrenceOptions = [
+  ...attentionOccurrenceOptions,
+  ...positiveOccurrenceOptions,
+];
 export function occurrenceText(
   item: Pick<LessonOccurrence, "codes" | "notes">,
 ) {

@@ -1488,6 +1488,8 @@ export default function App() {
     const student = allRecords?.students.find((s) => s.id === id);
     return student ? studentDisplayName(student) : "Aluno";
   };
+  const canArchiveStudents =
+    profile.role !== "professor" && profile.role !== "comercial";
   const currentUnit = isManager(profile.role) ? unit : profile.unit_id;
   const unitOptions = store.units.filter(
     (u) => isManager(profile.role) || u.id === profile.unit_id,
@@ -2062,46 +2064,44 @@ export default function App() {
                                 <MessageCircle size={17} />
                               </button>
                             )}
-                            {profile.role !== "professor" &&
-                              profile.role !== "comercial" && (
-                                <button
-                                  title={
-                                    s.status === "ativo"
-                                      ? "Arquivar aluno"
-                                      : "Reativar matrícula"
-                                  }
-                                  onClick={async () => {
-                                    if (s.status === "ativo")
-                                      setModal({ kind: "archive", data: s });
-                                    else {
-                                      const c = store.classes.find(
-                                        (c) => c.id === s.class_id,
+                            {canArchiveStudents && (
+                              <button
+                                title={
+                                  s.status === "ativo"
+                                    ? "Arquivar aluno"
+                                    : "Reativar matrícula"
+                                }
+                                onClick={async () => {
+                                  if (s.status === "ativo")
+                                    setModal({ kind: "archive", data: s });
+                                  else {
+                                    const c = store.classes.find(
+                                      (c) => c.id === s.class_id,
+                                    );
+                                    if (
+                                      c &&
+                                      active.filter((a) => a.class_id === c.id)
+                                        .length >= c.capacity
+                                    ) {
+                                      setError(
+                                        "Turma sem vagas para reativação.",
                                       );
-                                      if (
-                                        c &&
-                                        active.filter(
-                                          (a) => a.class_id === c.id,
-                                        ).length >= c.capacity
-                                      ) {
-                                        setError(
-                                          "Turma sem vagas para reativação.",
-                                        );
-                                        return;
-                                      }
-                                      if (
-                                        await save("students", {
-                                          ...s,
-                                          status: "ativo",
-                                          archive_reason: "",
-                                        })
-                                      )
-                                        notify("Matrícula reativada.");
+                                      return;
                                     }
-                                  }}
-                                >
-                                  <Archive size={16} />
-                                </button>
-                              )}
+                                    if (
+                                      await save("students", {
+                                        ...s,
+                                        status: "ativo",
+                                        archive_reason: "",
+                                      })
+                                    )
+                                      notify("Matrícula reativada.");
+                                  }
+                                }}
+                              >
+                                <Archive size={16} />
+                              </button>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -3311,6 +3311,18 @@ export default function App() {
               : undefined
           }
           onClose={() => setDossierId(null)}
+          onArchive={
+            canArchiveStudents &&
+            students.find((s) => s.id === dossierId)?.status === "ativo"
+              ? () => {
+                  setDossierId(null);
+                  setModal({
+                    kind: "archive",
+                    data: students.find((s) => s.id === dossierId)!,
+                  });
+                }
+              : undefined
+          }
           onEdit={() => {
             setModal({
               kind: "student",

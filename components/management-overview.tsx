@@ -87,7 +87,7 @@ export function ManagementOverview({
   onAction,
   onPage,
 }: Props) {
-  const [days, setDays] = useState(30),
+  const [days, setDays] = useState(7),
     [tab, setTab] = useState("priority");
   const reference = today();
   const data = useMemo(

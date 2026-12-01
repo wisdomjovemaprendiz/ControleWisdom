@@ -1377,7 +1377,16 @@ test("desligamento exige checklist configurável antes de salvar", async ({
     .locator("tbody tr")
     .filter({ hasText: schoolApi.store.students[0].name });
   const id = schoolApi.store.students[0].id;
-  await row.getByTitle("Arquivar aluno", { exact: true }).click();
+  await row
+    .getByRole("button", {
+      name: schoolApi.store.students[0].name,
+      exact: true,
+    })
+    .click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Arquivar aluno", exact: true })
+    .click();
   let dialog = page.getByRole("dialog");
   await dialog
     .getByLabel("Detalhes *")
@@ -2374,6 +2383,18 @@ test("ocorrências coletivas e individuais persistem sem aparecer no WhatsApp da
     exact: true,
   });
   await expect(individualOccurrence).toContainText("Gabriel Almeida");
+  const positive = individualOccurrence.getByRole("group", {
+    name: "Ocorrências positivas",
+  });
+  const attention = individualOccurrence.getByRole("group", {
+    name: "Pontos de atenção",
+  });
+  expect((await positive.boundingBox())!.x).toBeLessThan(
+    (await attention.boundingBox())!.x,
+  );
+  await positive
+    .getByRole("checkbox", { name: "Ajudou colegas nas atividades" })
+    .check();
   await individualOccurrence
     .getByLabel("Uso excessivo do celular", { exact: true })
     .check();
@@ -2411,6 +2432,7 @@ test("ocorrências coletivas e individuais persistem sem aparecer no WhatsApp da
   const dossier = page.getByRole("dialog", { name: "Gabriel Almeida" });
   await dossier.getByRole("tab", { name: "Ocorrências", exact: true }).click();
   await expect(dossier).toContainText("Orientação individual registrada");
+  await expect(dossier).toContainText("Ajudou colegas nas atividades");
   await expect(dossier).toContainText("Conversa excessiva");
   await dossier
     .getByRole("button", { name: "Evolução ao responsável", exact: true })
@@ -2570,7 +2592,11 @@ test("operação prioriza gestão, filtra período e abre ações sem expor o di
   await expect(
     page.getByRole("region", { name: "Oportunidades de matrícula" }),
   ).toBeVisible();
-  await page.getByLabel("Período do painel").selectOption("7");
+  const period = page.getByLabel("Período do painel");
+  await expect(period).toHaveValue("7");
+  await period.selectOption("30");
+  await expect(period).toHaveValue("30");
+  await period.selectOption("7");
   await page.getByRole("button", { name: /Faltas no período/ }).click();
   await expect(
     page
