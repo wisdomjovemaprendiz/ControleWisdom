@@ -275,6 +275,9 @@ export default function App() {
   const [classOrder, setClassOrder] = useState("name"),
     [classAvailability, setClassAvailability] = useState("all"),
     [classSearch, setClassSearch] = useState("");
+  const [rosterClassId, setRosterClassId] = useState<string | null>(null);
+  const [rosterStatus, setRosterStatus] = useState("ativo");
+  const [rosterQuery, setRosterQuery] = useState("");
   const [classHistoryId, setClassHistoryId] = useState<string | null>(null);
   const progressIndex = useMemo(
     () => (allRecords ? createProgressIndex(allRecords) : null),
@@ -391,6 +394,7 @@ export default function App() {
         setPasswordOpen(false);
         setProfile(null);
         setStore(null);
+        setRosterClassId(null);
         setPage("overview");
         return;
       }
@@ -482,21 +486,7 @@ export default function App() {
   const students = store?.students.filter((s) => scoped(s.unit_id)) || [],
     classes = store?.classes.filter((c) => scoped(c.unit_id)) || [],
     active = students.filter((s) => s.status === "ativo"),
-    alerts = active.filter((s) => needsAbsenceOutreach(store!, s)),
-    filtered = students
-      .filter(
-        (s) =>
-          `${studentDisplayName(s)} ${s.guardian}`
-            .toLowerCase()
-            .includes(query.toLowerCase()) &&
-          (studentStatus === "all" || s.status === studentStatus) &&
-          (studentClass === "all" ||
-            (studentClass === INDIVIDUAL && isIndividual(s)) ||
-            s.class_id === studentClass),
-      )
-      .sort((a, b) =>
-        naturalName(studentDisplayName(a), studentDisplayName(b)),
-      );
+    alerts = active.filter((s) => needsAbsenceOutreach(store!, s));
   const classStats = new Map(
     classes.map((c) => {
       const enrolled = active.filter((s) => s.class_id === c.id).length;
@@ -1537,6 +1527,262 @@ export default function App() {
             : lesson.class_id === summaryClass)),
     )
     .sort((a, b) => b.date.localeCompare(a.date));
+  const rosterClass = classes.find((course) => course.id === rosterClassId);
+  const renderStudentList = (course?: CourseClass) => {
+    const roster = course
+      ? students.filter((student) => student.class_id === course.id)
+      : students;
+    const statusFilter = course ? rosterStatus : studentStatus;
+    const search = course ? rosterQuery : query;
+    const updateStatus = course ? setRosterStatus : setStudentStatus;
+    const updateSearch = course ? setRosterQuery : setQuery;
+    const filtered = roster
+      .filter(
+        (s) =>
+          `${studentDisplayName(s)} ${s.guardian}`
+            .toLowerCase()
+            .includes(search.toLowerCase()) &&
+          (statusFilter === "all" || s.status === statusFilter) &&
+          (course ||
+            studentClass === "all" ||
+            (studentClass === INDIVIDUAL && isIndividual(s)) ||
+            s.class_id === studentClass),
+      )
+      .sort((a, b) =>
+        naturalName(studentDisplayName(a), studentDisplayName(b)),
+      );
+    return (
+      <section className="panel">
+        <div className="list-toolbar">
+          <div className="registry-label">
+            <span className="index-label">CADASTRO DE ALUNOS</span>
+            <strong>
+              {filtered.length} encontrados{" "}
+              <small>/ {roster.length} matrículas</small>
+            </strong>
+          </div>
+          <div className="student-filters">
+            <select
+              aria-label="Filtrar situação da matrícula"
+              value={statusFilter}
+              onChange={(e) => updateStatus(e.target.value)}
+            >
+              <option value="all">Todas as situações</option>
+              {[
+                "ativo",
+                "conclusao",
+                "cancelamento",
+                "abandono",
+                "inadimplencia",
+              ].map((status) => (
+                <option key={status} value={status}>
+                  {labels[status]}
+                </option>
+              ))}
+            </select>
+            {!course && (
+              <select
+                aria-label="Filtrar turma dos alunos"
+                value={studentClass}
+                onChange={(e) => setStudentClass(e.target.value)}
+              >
+                <option value="all">Todas as turmas</option>
+                <option value={INDIVIDUAL}>Aulas individuais</option>
+                {classes.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+          <label className="search">
+            <Search size={17} />
+            <input
+              placeholder="Buscar aluno ou responsável…"
+              value={search}
+              onChange={(e) => updateSearch(e.target.value)}
+            />
+          </label>
+        </div>
+        {course && error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>ALUNO</th>
+                <th>TURMA</th>
+                <th>TELEFONE DO ALUNO</th>
+                <th>FREQUÊNCIA</th>
+                <th>STATUS</th>
+                <th>AÇÕES</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.map((s) => (
+                <tr key={s.id}>
+                  <td>
+                    <div className="person">
+                      <StudentAvatar student={s} />
+                      <div>
+                        <button
+                          className="student-link"
+                          onClick={() => {
+                            setRosterClassId(null);
+                            setDossierId(s.id);
+                          }}
+                        >
+                          {studentDisplayName(s)}
+                        </button>
+                        <small>
+                          {s.course_start_date
+                            ? `Desde ${displayDate(s.course_start_date)}`
+                            : "Início não informado"}
+                        </small>
+                        <StudentListProgress
+                          store={allRecords!}
+                          student={s}
+                          index={progressIndex!}
+                        />
+                        {s.offering_id && (
+                          <span className="package-label">
+                            {
+                              store.offerings.find(
+                                (o) => o.id === s.offering_id,
+                              )?.name
+                            }
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </td>
+                  <td>{studentPlacement(store, s)}</td>
+                  <td>
+                    <div className="student-phone">
+                      <span>{s.phone || "Sem telefone"}</span>
+                      {s.phone && (
+                        <a
+                          className="icon-button"
+                          title={`Conversar com ${studentDisplayName(s)} no WhatsApp`}
+                          href={studentChatUrl(s.phone)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`WhatsApp de ${studentDisplayName(s)}`}
+                        >
+                          <MessageCircle size={18} />
+                        </a>
+                      )}
+                    </div>
+                  </td>
+                  <td>
+                    {frequency(store, s.id) === null
+                      ? "—"
+                      : frequency(store, s.id) + "%"}
+                  </td>
+                  <td>
+                    <Badge tone={s.status === "ativo" ? "green" : "neutral"}>
+                      {labels[s.status]}
+                    </Badge>
+                    {enrollmentStage(s) !== "complete" && (
+                      <Badge tone="amber">{labels[enrollmentStage(s)]}</Badge>
+                    )}
+                  </td>
+                  <td>
+                    <div className="row-actions">
+                      <button
+                        title="Editar matrícula"
+                        disabled={!canEditStudent(profile, s)}
+                        onClick={() => {
+                          setRosterClassId(null);
+                          setModal({ kind: "student", data: s });
+                        }}
+                      >
+                        <Pencil size={16} />
+                      </button>
+                      {s.class_id && (
+                        <button
+                          title="Grupo da turma"
+                          onClick={() => {
+                            const course = store.classes.find(
+                              (c) => c.id === s.class_id,
+                            );
+                            if (course) {
+                              setRosterClassId(null);
+                              setWelcome({ course, student: s });
+                            }
+                          }}
+                        >
+                          <QrCode size={17} />
+                        </button>
+                      )}
+                      {profile.role !== "comercial" && (
+                        <button
+                          title="Evolução para responsável"
+                          onClick={() => {
+                            setRosterClassId(null);
+                            setMessage({
+                              title: "Evolução do aluno",
+                              text: evolutionMessage(store, s, allRecords!),
+                              phone: s.guardian_phone,
+                            });
+                          }}
+                        >
+                          <MessageCircle size={17} />
+                        </button>
+                      )}
+                      {canArchiveStudents && (
+                        <button
+                          disabled={busy}
+                          title={
+                            s.status === "ativo"
+                              ? "Arquivar aluno"
+                              : "Reativar matrícula"
+                          }
+                          onClick={async () => {
+                            if (s.status === "ativo") {
+                              setRosterClassId(null);
+                              setModal({ kind: "archive", data: s });
+                            } else {
+                              const c = store.classes.find(
+                                (c) => c.id === s.class_id,
+                              );
+                              if (
+                                c &&
+                                active.filter((a) => a.class_id === c.id)
+                                  .length >= c.capacity
+                              ) {
+                                setError("Turma sem vagas para reativação.");
+                                return;
+                              }
+                              if (
+                                await save("students", {
+                                  ...s,
+                                  status: "ativo",
+                                  archive_reason: "",
+                                })
+                              )
+                                notify("Matrícula reativada.");
+                            }
+                          }}
+                        >
+                          <Archive size={16} />
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {!filtered.length && <Empty text="Nenhum aluno encontrado." />}
+      </section>
+    );
+  };
   return (
     <div className="app-shell">
       <header className="institutional-header">
@@ -1887,231 +2133,7 @@ export default function App() {
               }
             />
           )}
-          {page === "students" && (
-            <section className="panel">
-              <div className="list-toolbar">
-                <div className="registry-label">
-                  <span className="index-label">CADASTRO DE ALUNOS</span>
-                  <strong>
-                    {filtered.length} encontrados{" "}
-                    <small>/ {students.length} matrículas</small>
-                  </strong>
-                </div>
-                <div className="student-filters">
-                  <select
-                    aria-label="Filtrar situação da matrícula"
-                    value={studentStatus}
-                    onChange={(e) => setStudentStatus(e.target.value)}
-                  >
-                    <option value="all">Todas as situações</option>
-                    {[
-                      "ativo",
-                      "conclusao",
-                      "cancelamento",
-                      "abandono",
-                      "inadimplencia",
-                    ].map((status) => (
-                      <option key={status} value={status}>
-                        {labels[status]}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    aria-label="Filtrar turma dos alunos"
-                    value={studentClass}
-                    onChange={(e) => setStudentClass(e.target.value)}
-                  >
-                    <option value="all">Todas as turmas</option>
-                    <option value={INDIVIDUAL}>Aulas individuais</option>
-                    {classes.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <label className="search">
-                  <Search size={17} />
-                  <input
-                    placeholder="Buscar aluno ou responsável…"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                  />
-                </label>
-              </div>
-              <div className="table-scroll">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>ALUNO</th>
-                      <th>TURMA</th>
-                      <th>TELEFONE DO ALUNO</th>
-                      <th>FREQUÊNCIA</th>
-                      <th>STATUS</th>
-                      <th>AÇÕES</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filtered.map((s) => (
-                      <tr key={s.id}>
-                        <td>
-                          <div className="person">
-                            <StudentAvatar student={s} />
-                            <div>
-                              <button
-                                className="student-link"
-                                onClick={() => setDossierId(s.id)}
-                              >
-                                {studentDisplayName(s)}
-                              </button>
-                              <small>
-                                {s.course_start_date
-                                  ? `Desde ${displayDate(s.course_start_date)}`
-                                  : "Início não informado"}
-                              </small>
-                              <StudentListProgress
-                                store={allRecords!}
-                                student={s}
-                                index={progressIndex!}
-                              />
-                              {s.offering_id && (
-                                <span className="package-label">
-                                  {
-                                    store.offerings.find(
-                                      (o) => o.id === s.offering_id,
-                                    )?.name
-                                  }
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        </td>
-                        <td>{studentPlacement(store, s)}</td>
-                        <td>
-                          <div className="student-phone">
-                            <span>{s.phone || "Sem telefone"}</span>
-                            {s.phone && (
-                              <a
-                                className="icon-button"
-                                title={`Conversar com ${studentDisplayName(s)} no WhatsApp`}
-                                href={studentChatUrl(s.phone)}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                aria-label={`WhatsApp de ${studentDisplayName(s)}`}
-                              >
-                                <MessageCircle size={18} />
-                              </a>
-                            )}
-                          </div>
-                        </td>
-                        <td>
-                          {frequency(store, s.id) === null
-                            ? "—"
-                            : frequency(store, s.id) + "%"}
-                        </td>
-                        <td>
-                          <Badge
-                            tone={s.status === "ativo" ? "green" : "neutral"}
-                          >
-                            {labels[s.status]}
-                          </Badge>
-                          {enrollmentStage(s) !== "complete" && (
-                            <Badge tone="amber">
-                              {labels[enrollmentStage(s)]}
-                            </Badge>
-                          )}
-                        </td>
-                        <td>
-                          <div className="row-actions">
-                            <button
-                              title="Editar matrícula"
-                              disabled={!canEditStudent(profile, s)}
-                              onClick={() =>
-                                setModal({ kind: "student", data: s })
-                              }
-                            >
-                              <Pencil size={16} />
-                            </button>
-                            {s.class_id && (
-                              <button
-                                title="Grupo da turma"
-                                onClick={() => {
-                                  const course = store.classes.find(
-                                    (c) => c.id === s.class_id,
-                                  );
-                                  if (course)
-                                    setWelcome({ course, student: s });
-                                }}
-                              >
-                                <QrCode size={17} />
-                              </button>
-                            )}
-                            {profile.role !== "comercial" && (
-                              <button
-                                title="Evolução para responsável"
-                                onClick={() =>
-                                  setMessage({
-                                    title: "Evolução do aluno",
-                                    text: evolutionMessage(
-                                      store,
-                                      s,
-                                      allRecords!,
-                                    ),
-                                    phone: s.guardian_phone,
-                                  })
-                                }
-                              >
-                                <MessageCircle size={17} />
-                              </button>
-                            )}
-                            {canArchiveStudents && (
-                              <button
-                                title={
-                                  s.status === "ativo"
-                                    ? "Arquivar aluno"
-                                    : "Reativar matrícula"
-                                }
-                                onClick={async () => {
-                                  if (s.status === "ativo")
-                                    setModal({ kind: "archive", data: s });
-                                  else {
-                                    const c = store.classes.find(
-                                      (c) => c.id === s.class_id,
-                                    );
-                                    if (
-                                      c &&
-                                      active.filter((a) => a.class_id === c.id)
-                                        .length >= c.capacity
-                                    ) {
-                                      setError(
-                                        "Turma sem vagas para reativação.",
-                                      );
-                                      return;
-                                    }
-                                    if (
-                                      await save("students", {
-                                        ...s,
-                                        status: "ativo",
-                                        archive_reason: "",
-                                      })
-                                    )
-                                      notify("Matrícula reativada.");
-                                  }
-                                }}
-                              >
-                                <Archive size={16} />
-                              </button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              {!filtered.length && <Empty text="Nenhum aluno encontrado." />}
-            </section>
-          )}
+          {page === "students" && renderStudentList()}
           {page === "classes" && (
             <section className="panel class-directory">
               <div className="panel-header">
@@ -2183,7 +2205,19 @@ export default function App() {
                           style={classFrame(c)}
                         >
                           <td>
-                            <strong>{c.name}</strong>
+                            <button
+                              type="button"
+                              className="student-link class-roster-link"
+                              aria-haspopup="dialog"
+                              onClick={() => {
+                                setError("");
+                                setRosterStatus("ativo");
+                                setRosterQuery("");
+                                setRosterClassId(c.id);
+                              }}
+                            >
+                              <strong>{c.name}</strong>
+                            </button>
                             <small>{c.course}</small>
                             {profile.role !== "comercial" && (
                               <button
@@ -3426,6 +3460,18 @@ export default function App() {
             setIndividualOccurrenceStudent(null);
           }}
         />
+      )}
+      {page === "classes" && rosterClass && (
+        <CompactDialog
+          title={`Alunos — ${rosterClass.name}`}
+          className="class-roster-dialog"
+          onClose={() => {
+            setRosterClassId(null);
+            setError("");
+          }}
+        >
+          {renderStudentList(rosterClass)}
+        </CompactDialog>
       )}
       {classHistoryId && (
         <CompactDialog

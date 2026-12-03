@@ -6914,3 +6914,34 @@ button.secondary {
   color: #6d819c;
   line-height: 1.5;
 }
+
+.class-journal-dialog,
+.class-roster-dialog {
+  width: min(1120px, calc(100vw - 28px));
+}
+
+.journal-period {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.class-journal-dialog .journal-period {
+  margin-bottom: 16px;
+}
+
+.class-journal-dialog .journal-table-wrap {
+  overflow-x: auto;
+}
+
+.class-journal-dialog .journal-table th:not(:first-child) {
+  white-space: nowrap;
+}
+
+.class-roster-dialog .list-toolbar {
+  flex-wrap: wrap;
+}
+
+.class-roster-link {
+  text-align: left;
+}

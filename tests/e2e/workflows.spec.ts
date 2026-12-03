@@ -156,19 +156,84 @@ test("quadro filtra chamadas e abre a turma e data corretas", async ({
     .click();
   await page.getByLabel("Buscar turma no quadro").fill("Inglês");
   await expect(page.locator(".board-table tbody tr")).toHaveCount(1);
-  await expect(page.locator(".journal-heading h3")).toHaveText(
-    "Inglês • Turma 02",
-  );
+  await expect(page.locator(".class-journal")).toHaveCount(0);
   await page
-    .locator(".class-journal")
+    .getByRole("button", { name: /Inglês • Turma 02/ })
+    .first()
+    .click();
+  const journal = page.getByRole("dialog", {
+    name: "Diário — Inglês • Turma 02",
+  });
+  await expect(journal).toBeVisible();
+  await journal
     .getByRole("button", { name: "Fazer chamada", exact: true })
     .click();
   await expect(page.getByLabel("Turma", { exact: true })).toHaveValue("c2");
+});
+
+test("diário usa o intervalo escolhido e turmas abre a lista compartilhada", async ({
+  page,
+}) => {
+  await page.locator(".operational-class-directory > summary").click();
+  const openJournal = page.getByRole("button", {
+    name: "Consultar diário de Informática • Turma 01",
+    exact: true,
+  });
+  await openJournal.click();
+  const journal = page.getByRole("dialog", {
+    name: "Diário — Informática • Turma 01",
+  });
+  await journal.getByLabel("De", { exact: true }).fill("2026-10-26");
+  await journal.getByLabel("Até", { exact: true }).fill("2026-10-26");
+  await expect(journal.getByRole("columnheader")).toHaveCount(3);
+  await expect(
+    journal.getByRole("button", { name: "26/10", exact: true }),
+  ).toBeVisible();
+  await expect(journal.getByText("1 aula registrada no período")).toBeVisible();
+  await expect(journal.getByText("0%", { exact: true })).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(openJournal).toBeFocused();
+
+  await page
+    .locator("nav")
+    .getByRole("button", { name: "Turmas", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Informática • Turma 01", exact: true })
+    .click();
+  const roster = page.getByRole("dialog", {
+    name: "Alunos — Informática • Turma 01",
+  });
+  await expect(roster.locator("tbody tr")).toHaveCount(7);
+  await roster
+    .getByLabel("Filtrar situação da matrícula")
+    .selectOption("conclusao");
+  await expect(roster.getByText("Nenhum aluno encontrado.")).toBeVisible();
+  await roster
+    .getByLabel("Filtrar situação da matrícula")
+    .selectOption("ativo");
+  await roster.getByPlaceholder("Buscar aluno ou responsável…").fill("Gabriel");
+  const row = roster.locator("tbody tr");
+  await expect(row).toHaveCount(1);
+  await expect(row.getByTitle("Grupo da turma")).toBeVisible();
+  await expect(row.getByTitle("Evolução para responsável")).toBeVisible();
+  await expect(row.getByTitle("Arquivar aluno")).toBeVisible();
+  await row.getByTitle("Editar matrícula").click();
+  await expect(roster).toHaveCount(0);
+  await expect(
+    page.getByRole("dialog").getByLabel("Nome completo"),
+  ).toHaveValue("Gabriel Almeida");
 });
 test("ficha reúne cadastro, chamadas, pedagógico e edição do aluno", async ({
   page,
 }) => {
   await page.locator(".operational-class-directory > summary").click();
+  await page
+    .getByRole("button", {
+      name: "Consultar diário de Informática • Turma 01",
+      exact: true,
+    })
+    .click();
   await page
     .locator(".journal-table")
     .getByRole("button", { name: "Gabriel Almeida", exact: true })
@@ -229,9 +294,12 @@ test("filtros do cadastro combinam situação e turma", async ({ page }) => {
 });
 
 test("ficha fecha por Escape e devolve o foco ao aluno", async ({ page }) => {
-  await page.locator(".operational-class-directory > summary").click();
+  await page
+    .locator("nav")
+    .getByRole("button", { name: "Alunos", exact: true })
+    .click();
   const source = page
-    .locator(".journal-table")
+    .locator(".table-scroll")
     .getByRole("button", { name: "Gabriel Almeida", exact: true });
   await source.click();
   await expect(
@@ -3095,6 +3163,12 @@ test("ficha interna e familiar têm conteúdos próprios e nome do aluno no arqu
   ).toBeEnabled();
   await page.locator(".operational-class-directory > summary").click();
   await page
+    .getByRole("button", {
+      name: "Consultar diário de Informática • Turma 01",
+      exact: true,
+    })
+    .click();
+  await page
     .locator(".journal-table")
     .getByRole("button", { name: "Gabriel Almeida", exact: true })
     .click();
@@ -3173,6 +3247,12 @@ test("modal permite escolher blocos e o PDF inclui somente os marcados", async (
   page,
 }) => {
   await page.locator(".operational-class-directory > summary").click();
+  await page
+    .getByRole("button", {
+      name: "Consultar diário de Informática • Turma 01",
+      exact: true,
+    })
+    .click();
   await page
     .locator(".journal-table")
     .getByRole("button", { name: "Gabriel Almeida", exact: true })
