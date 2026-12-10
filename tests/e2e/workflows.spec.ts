@@ -43,6 +43,88 @@ test("matrícula expressa persiste e busca encontra aluno", async ({ page }) => 
     page.getByText("Teste Matrícula", { exact: true }),
   ).toBeVisible();
 });
+test("nivelamento conta na turma e sai da chamada até desmarcar no cadastro", async ({
+  page,
+}) => {
+  await page
+    .getByRole("button", { name: "Nova matrícula", exact: true })
+    .click();
+  const form = page.getByRole("dialog");
+  await form.getByLabel("Nome completo").fill("Aluno Nivelamento");
+  await form.getByLabel("Turma", { exact: true }).selectOption("c1");
+  await form.getByLabel("Aulas de nivelamento").check();
+  await form.getByRole("button", { name: "Salvar registro" }).click();
+  await expect(form).toHaveCount(0);
+  const student = schoolApi.store.students.find(
+    (item) => item.name === "Aluno Nivelamento",
+  )!;
+  expect(student.in_leveling).toBe(true);
+  expect(
+    schoolApi.store.students.filter(
+      (item) => item.class_id === "c1" && item.status === "ativo",
+    ),
+  ).toHaveLength(8);
+
+  const attendance = page
+    .locator("nav")
+    .getByRole("button", { name: "Chamada", exact: true });
+  await attendance.click();
+  await page.getByLabel("Turma", { exact: true }).selectOption("c1");
+  await page.getByLabel("Data da aula").fill("2026-10-22");
+  await page.getByLabel("Conteúdo trabalhado").fill("Atividade de teste");
+  const row = page
+    .locator(".attendance-row")
+    .filter({ hasText: "Aluno Nivelamento" });
+  await expect(row.getByText("Em nivelamento")).toBeVisible();
+  const present = row.getByRole("button", { name: "Presente", exact: true });
+  await expect(present).toBeDisabled();
+  await expect(row.getByRole("button", { name: /Ocorrência/ })).toBeDisabled();
+  await page
+    .getByRole("button", { name: "Todos presentes", exact: true })
+    .click();
+  await page
+    .getByRole("button", {
+      name: "Finalizar chamada e gerar resumo",
+      exact: true,
+    })
+    .click();
+  const message = page.getByRole("dialog");
+  await expect(message.locator(".whatsapp-bubble")).not.toContainText(
+    "Aluno Nivelamento",
+  );
+  const lesson = schoolApi.store.lessons.find(
+    (item) => item.date === "2026-10-22" && item.class_id === "c1",
+  );
+  expect(lesson).toBeDefined();
+  expect(
+    schoolApi.store.attendance.some(
+      (mark) => mark.lesson_id === lesson?.id && mark.student_id === student.id,
+    ),
+  ).toBe(false);
+  await message
+    .getByRole("button", { name: "Fechar mensagem", exact: true })
+    .click();
+
+  await page
+    .locator("nav")
+    .getByRole("button", { name: "Alunos", exact: true })
+    .click();
+  await page
+    .getByPlaceholder("Buscar aluno ou responsável…")
+    .fill("Aluno Nivelamento");
+  await page.locator("tbody tr").getByTitle("Editar matrícula").click();
+  await expect(form.getByLabel("Aulas de nivelamento")).toBeChecked();
+  await form.getByLabel("Aulas de nivelamento").uncheck();
+  await form.getByRole("button", { name: "Salvar registro" }).click();
+  await expect(form).toHaveCount(0);
+  expect(
+    schoolApi.store.students.find((item) => item.id === student.id)
+      ?.in_leveling,
+  ).toBe(false);
+  await attendance.click();
+  await expect(present).toBeEnabled();
+  await expect(row.getByText("Em nivelamento")).toHaveCount(0);
+});
 test("chamada exige marcações e prepara resumo completo", async ({ page }) => {
   await page
     .locator("nav")

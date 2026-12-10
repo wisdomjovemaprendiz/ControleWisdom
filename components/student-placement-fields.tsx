@@ -18,6 +18,7 @@ export function StudentPlacementFields({
       ? INDIVIDUAL
       : student?.class_id || preset || "",
   );
+  const [leveling, setLeveling] = useState(!!student?.in_leveling);
   return (
     <>
       <label>
@@ -37,6 +38,24 @@ export function StudentPlacementFields({
           ))}
         </select>
       </label>
+      {placement !== INDIVIDUAL && (
+        <div>
+          <label className="checkbox-label">
+            <input
+              name="in_leveling"
+              type="checkbox"
+              checked={leveling}
+              onChange={(event) => setLeveling(event.target.checked)}
+              aria-describedby="leveling-description"
+            />
+            Aulas de nivelamento
+          </label>
+          <small id="leveling-description">
+            O aluno conta na turma e aparece na chamada sem marcação de
+            presença.
+          </small>
+        </div>
+      )}
       {placement === INDIVIDUAL && (
         <fieldset className="individual-fields">
           <legend>Aula individual</legend>

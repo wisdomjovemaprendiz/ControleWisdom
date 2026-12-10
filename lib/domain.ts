@@ -66,6 +66,7 @@ export interface Student {
   last_installment_date?: string | null;
   opening_hours?: number;
   enrollment_mode?: "class" | "individual";
+  in_leveling?: boolean;
   individual_hours?: number | null;
   individual_days?: number[];
   individual_duration_minutes?: number | null;
@@ -285,7 +286,14 @@ export function attendanceDescription(row: Attendance) {
   );
 }
 export function attendanceMessage(store: Store, lesson: Lesson) {
-  const rows = store.attendance.filter((a) => a.lesson_id === lesson.id);
+  const levelingIds = new Set(
+    store.students
+      .filter((student) => student.in_leveling)
+      .map((student) => student.id),
+  );
+  const rows = store.attendance.filter(
+    (a) => a.lesson_id === lesson.id && !levelingIds.has(a.student_id),
+  );
   const section = (status: AttendanceStatus, title: string, icon: string) => {
     const selected = rows.filter((a) => a.status === status);
     return (

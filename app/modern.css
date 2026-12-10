@@ -6945,3 +6945,21 @@ button.secondary {
 .class-roster-link {
   text-align: left;
 }
+
+.attendance-row.in-leveling .student-link {
+  color: #64748b;
+}
+
+.leveling-badge {
+  color: #475569;
+  background: #eef2f7;
+  border-radius: 6px;
+  padding: 3px 7px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.attendance-row.in-leveling .attendance-options button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}

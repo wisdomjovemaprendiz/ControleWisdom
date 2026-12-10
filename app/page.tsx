@@ -562,6 +562,10 @@ export default function App() {
     classId === INDIVIDUAL
       ? s.id === individualStudent?.id
       : !!selectedClass && s.class_id === selectedClass.id;
+  const attendanceRoster = active.filter(isAttendanceStudent);
+  const markableStudents = attendanceRoster.filter(
+    (student) => !student.in_leveling,
+  );
   const matchesLesson = (l: Lesson) =>
     classId === INDIVIDUAL
       ? !!individualStudent && l.student_id === individualStudent.id
@@ -585,26 +589,21 @@ export default function App() {
       topic.trim() !== selectedLesson.topic ||
       (classId === INDIVIDUAL &&
         Number(individualDuration) !== selectedLesson.duration_minutes) ||
-      active
-        .filter(isAttendanceStudent)
-        .some(
-          (s) =>
-            marks[s.id] !==
-              store?.attendance.find(
-                (a) =>
-                  a.lesson_id === selectedLesson.id && a.student_id === s.id,
-              )?.status ||
-            (attendanceDetails[s.id]?.arrival_time || "") !==
-              (store?.attendance.find(
-                (a) =>
-                  a.lesson_id === selectedLesson.id && a.student_id === s.id,
-              )?.arrival_time || "") ||
-            (attendanceDetails[s.id]?.justification || "") !==
-              (store?.attendance.find(
-                (a) =>
-                  a.lesson_id === selectedLesson.id && a.student_id === s.id,
-              )?.justification || ""),
-        )),
+      markableStudents.some(
+        (s) =>
+          marks[s.id] !==
+            store?.attendance.find(
+              (a) => a.lesson_id === selectedLesson.id && a.student_id === s.id,
+            )?.status ||
+          (attendanceDetails[s.id]?.arrival_time || "") !==
+            (store?.attendance.find(
+              (a) => a.lesson_id === selectedLesson.id && a.student_id === s.id,
+            )?.arrival_time || "") ||
+          (attendanceDetails[s.id]?.justification || "") !==
+            (store?.attendance.find(
+              (a) => a.lesson_id === selectedLesson.id && a.student_id === s.id,
+            )?.justification || ""),
+      )),
   );
   useEffect(() => {
     if (!store || !selectedClass || !profile) return;
@@ -907,8 +906,8 @@ export default function App() {
   async function saveAttendance(e: FormEvent) {
     e.preventDefault();
     if (!selectedClass || !profile || !store) return;
-    const list = active.filter(isAttendanceStudent);
-    if (!list.length) {
+    const list = markableStudents;
+    if (!attendanceRoster.length) {
       setError("Esta turma não possui alunos ativos.");
       return;
     }
@@ -1037,6 +1036,7 @@ export default function App() {
         photo_path: previous?.photo_path || null,
         class_id: v("class_id") === INDIVIDUAL ? null : v("class_id") || null,
         enrollment_mode: v("class_id") === INDIVIDUAL ? "individual" : "class",
+        in_leveling: v("class_id") !== INDIVIDUAL && fd.has("in_leveling"),
         individual_hours:
           v("class_id") === INDIVIDUAL
             ? Number(v("individual_hours")) || null
@@ -2579,14 +2579,17 @@ export default function App() {
                           key={status}
                           type="button"
                           className={`secondary bulk-${status}`}
-                          disabled={!lessonDate || busy}
+                          disabled={
+                            !lessonDate || busy || !markableStudents.length
+                          }
                           onClick={() => {
                             setAttendanceDetails({});
                             setMarks(
                               Object.fromEntries(
-                                active
-                                  .filter(isAttendanceStudent)
-                                  .map((student) => [student.id, status]),
+                                markableStudents.map((student) => [
+                                  student.id,
+                                  status,
+                                ]),
                               ),
                             );
                           }}
@@ -2603,9 +2606,9 @@ export default function App() {
                       ))}
                     </div>
                   </div>
-                  {active.filter(isAttendanceStudent).map((s) => (
+                  {attendanceRoster.map((s) => (
                     <div
-                      className={`attendance-row ${marks[s.id] ? `marked-${marks[s.id]}` : ""}`}
+                      className={`attendance-row ${s.in_leveling ? "in-leveling" : marks[s.id] ? `marked-${marks[s.id]}` : ""}`}
                       key={s.id}
                     >
                       <div className="person">
@@ -2617,6 +2620,9 @@ export default function App() {
                         >
                           {studentDisplayName(s)}
                         </button>
+                        {s.in_leveling && (
+                          <span className="leveling-badge">Em nivelamento</span>
+                        )}
                       </div>
                       <div className="attendance-options">
                         {(
@@ -2630,7 +2636,9 @@ export default function App() {
                           <button
                             type="button"
                             key={status}
+                            disabled={s.in_leveling}
                             title={
+                              !s.in_leveling &&
                               marks[s.id] === status &&
                               (status === "atrasado" ||
                                 status === "justificado")
@@ -2643,9 +2651,13 @@ export default function App() {
                                     : "Adicionar motivo (opcional)"
                                 : undefined
                             }
-                            aria-pressed={marks[s.id] === status}
+                            aria-pressed={
+                              !s.in_leveling && marks[s.id] === status
+                            }
                             className={
-                              marks[s.id] === status ? `chosen ${status}` : ""
+                              !s.in_leveling && marks[s.id] === status
+                                ? `chosen ${status}`
+                                : ""
                             }
                             onClick={() => {
                               if (
@@ -2668,31 +2680,39 @@ export default function App() {
                               }
                             }}
                           >
-                            {marks[s.id] === status && <Check size={14} />}{" "}
+                            {!s.in_leveling && marks[s.id] === status && (
+                              <Check size={14} />
+                            )}{" "}
                             {labels[status]}
                           </button>
                         ))}{" "}
                         <button
                           type="button"
-                          className={`occurrence-launch ${occurrenceDraft.some((item) => item.student_id === s.id) ? "has-record" : ""}`}
+                          className={`occurrence-launch ${!s.in_leveling && occurrenceDraft.some((item) => item.student_id === s.id) ? "has-record" : ""}`}
                           aria-label={`Ocorrência de ${studentDisplayName(s)}`}
+                          disabled={s.in_leveling}
                           aria-haspopup="dialog"
                           onClick={() => setIndividualOccurrenceStudent(s)}
                         >
                           Ocorrência
-                          {occurrenceDraft.some(
-                            (item) => item.student_id === s.id,
-                          ) && <Check size={14} />}
+                          {!s.in_leveling &&
+                            occurrenceDraft.some(
+                              (item) => item.student_id === s.id,
+                            ) && <Check size={14} />}
                         </button>
                       </div>
                     </div>
                   ))}
-                  {!active.some(isAttendanceStudent) && (
+                  {!attendanceRoster.length && (
                     <Empty text="Nenhum aluno ativo nesta turma." />
                   )}
                   <div className="form-footer">
                     <span>
-                      {Object.keys(marks).length} alunos com situação registrada
+                      {
+                        markableStudents.filter((student) => marks[student.id])
+                          .length
+                      }{" "}
+                      alunos com situação registrada
                     </span>
                     <div className="attendance-footer-actions">
                       {selectedLesson?.closed && (
@@ -3442,25 +3462,28 @@ export default function App() {
           }}
         />
       )}
-      {individualOccurrenceStudent && (
-        <IndividualOccurrenceDialog
-          student={individualOccurrenceStudent}
-          initial={occurrenceDraft.find(
-            (item) => item.student_id === individualOccurrenceStudent.id,
-          )}
-          onClose={() => setIndividualOccurrenceStudent(null)}
-          onConfirm={(item) => {
-            setOccurrenceDraft((previous) => [
-              ...previous.filter(
-                (record) =>
-                  record.student_id !== individualOccurrenceStudent.id,
-              ),
-              ...(item ? [item] : []),
-            ]);
-            setIndividualOccurrenceStudent(null);
-          }}
-        />
-      )}
+      {individualOccurrenceStudent &&
+        markableStudents.some(
+          (student) => student.id === individualOccurrenceStudent.id,
+        ) && (
+          <IndividualOccurrenceDialog
+            student={individualOccurrenceStudent}
+            initial={occurrenceDraft.find(
+              (item) => item.student_id === individualOccurrenceStudent.id,
+            )}
+            onClose={() => setIndividualOccurrenceStudent(null)}
+            onConfirm={(item) => {
+              setOccurrenceDraft((previous) => [
+                ...previous.filter(
+                  (record) =>
+                    record.student_id !== individualOccurrenceStudent.id,
+                ),
+                ...(item ? [item] : []),
+              ]);
+              setIndividualOccurrenceStudent(null);
+            }}
+          />
+        )}
       {page === "classes" && rosterClass && (
         <CompactDialog
           title={`Alunos — ${rosterClass.name}`}
@@ -3524,82 +3547,85 @@ export default function App() {
           </button>
         </CompactDialog>
       )}
-      {attendanceEditor && (
-        <CompactDialog
-          title={
-            attendanceEditor.status === "atrasado"
-              ? "Registrar atraso"
-              : "Justificar ausência"
-          }
-          onClose={() => setAttendanceEditor(null)}
-        >
-          <p className="compact-dialog-student">
-            {studentDisplayName(attendanceEditor.student)}
-          </p>
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              const { student, status, arrival_time, justification } =
-                attendanceEditor;
-              setMarks((prev) => ({ ...prev, [student.id]: status }));
-              setAttendanceDetails((prev) => ({
-                ...prev,
-                [student.id]: {
-                  arrival_time: status === "atrasado" ? arrival_time : "",
-                  justification:
-                    status === "justificado" ? justification.trim() : "",
-                },
-              }));
-              setAttendanceEditor(null);
-            }}
+      {attendanceEditor &&
+        markableStudents.some(
+          (student) => student.id === attendanceEditor.student.id,
+        ) && (
+          <CompactDialog
+            title={
+              attendanceEditor.status === "atrasado"
+                ? "Registrar atraso"
+                : "Justificar ausência"
+            }
+            onClose={() => setAttendanceEditor(null)}
           >
-            {attendanceEditor.status === "atrasado" ? (
-              <label>
-                Horário de chegada (opcional)
-                <input
-                  type="time"
-                  aria-label={`Horário de chegada de ${studentDisplayName(attendanceEditor.student)}`}
-                  value={attendanceEditor.arrival_time}
-                  onChange={(event) =>
-                    setAttendanceEditor({
-                      ...attendanceEditor,
-                      arrival_time: event.target.value,
-                    })
-                  }
-                />
-              </label>
-            ) : (
-              <label>
-                Motivo da justificativa (opcional)
-                <textarea
-                  rows={3}
-                  maxLength={2000}
-                  aria-label={`Justificativa de ${studentDisplayName(attendanceEditor.student)}`}
-                  value={attendanceEditor.justification}
-                  onChange={(event) =>
-                    setAttendanceEditor({
-                      ...attendanceEditor,
-                      justification: event.target.value,
-                    })
-                  }
-                />
-              </label>
-            )}
-            <footer>
-              <button
-                type="button"
-                className="secondary"
-                onClick={() => setAttendanceEditor(null)}
-              >
-                Cancelar
-              </button>
-              <button className="primary" type="submit">
-                OK
-              </button>
-            </footer>
-          </form>
-        </CompactDialog>
-      )}
+            <p className="compact-dialog-student">
+              {studentDisplayName(attendanceEditor.student)}
+            </p>
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                const { student, status, arrival_time, justification } =
+                  attendanceEditor;
+                setMarks((prev) => ({ ...prev, [student.id]: status }));
+                setAttendanceDetails((prev) => ({
+                  ...prev,
+                  [student.id]: {
+                    arrival_time: status === "atrasado" ? arrival_time : "",
+                    justification:
+                      status === "justificado" ? justification.trim() : "",
+                  },
+                }));
+                setAttendanceEditor(null);
+              }}
+            >
+              {attendanceEditor.status === "atrasado" ? (
+                <label>
+                  Horário de chegada (opcional)
+                  <input
+                    type="time"
+                    aria-label={`Horário de chegada de ${studentDisplayName(attendanceEditor.student)}`}
+                    value={attendanceEditor.arrival_time}
+                    onChange={(event) =>
+                      setAttendanceEditor({
+                        ...attendanceEditor,
+                        arrival_time: event.target.value,
+                      })
+                    }
+                  />
+                </label>
+              ) : (
+                <label>
+                  Motivo da justificativa (opcional)
+                  <textarea
+                    rows={3}
+                    maxLength={2000}
+                    aria-label={`Justificativa de ${studentDisplayName(attendanceEditor.student)}`}
+                    value={attendanceEditor.justification}
+                    onChange={(event) =>
+                      setAttendanceEditor({
+                        ...attendanceEditor,
+                        justification: event.target.value,
+                      })
+                    }
+                  />
+                </label>
+              )}
+              <footer>
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => setAttendanceEditor(null)}
+                >
+                  Cancelar
+                </button>
+                <button className="primary" type="submit">
+                  OK
+                </button>
+              </footer>
+            </form>
+          </CompactDialog>
+        )}
       {modal && (
         <div
           className="modal-overlay"

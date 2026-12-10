@@ -53,6 +53,14 @@ test("resumo inclui conteúdo, professor e situações da chamada correta", () =
   assert.doesNotMatch(message, /Maria Eduarda Lima/);
   assert.match(message, /\*WISDOM CURSOS\*/);
   assert.doesNotMatch(message, /Valentina Ribeiro/);
+
+  const student = s.students.find((student) =>
+    student.name.startsWith("Lucas Ferreira"),
+  )!;
+  student.in_leveling = true;
+  const withLeveling = attendanceMessage(s, s.lessons[0]);
+  assert.doesNotMatch(withLeveling, /Lucas Ferreira/);
+  assert.match(withLeveling, /AUSENTES \(0\)/);
 });
 test("evolução individual não mistura registros de outros alunos", () => {
   const s = schoolFixture(),

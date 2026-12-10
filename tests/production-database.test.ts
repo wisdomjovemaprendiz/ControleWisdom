@@ -1540,6 +1540,89 @@ test("esquema de produção: contas, fotos privadas e análise diária", async (
     },
   );
   await t.test(
+    "chamada dispensa nivelamento sem apagar presenças anteriores",
+    async () => {
+      await db.exec(
+        "reset role; select set_config('request.jwt.claim.sub','',false)",
+      );
+      await db.exec(
+        readFileSync(
+          new URL("../supabase/019_student_leveling.sql", import.meta.url),
+          "utf8",
+        ),
+      );
+      await as(2);
+      const previous = (
+        await db.query<Record<string, unknown>>(
+          "select * from public.lessons where id=$1",
+          [id(310)],
+        )
+      ).rows[0];
+      const oldMarks = (
+        await db.query<Record<string, unknown>>(
+          "select * from public.attendance where lesson_id=$1",
+          [id(310)],
+        )
+      ).rows;
+      assert.ok(oldMarks.length > 0);
+      await as(3);
+      await db.query(
+        "update public.students set in_leveling=true where class_id=$1 and status='ativo'",
+        [previous.class_id],
+      );
+      await as(2);
+      const save = (
+        lesson: Record<string, unknown>,
+        marks: Record<string, unknown>[],
+      ) =>
+        db.query("select public.save_lesson_attendance($1,$2)", [
+          JSON.stringify(lesson),
+          JSON.stringify(marks),
+        ]);
+      const next = { ...previous, id: id(1930), date: "2025-01-02" };
+      const nextMarks = oldMarks.map((mark, index) => ({
+        ...mark,
+        id: id(1931 + index),
+        lesson_id: next.id,
+      }));
+      await assert.rejects(save(next, nextMarks), /nivelamento/);
+      await save(previous, []);
+      await save(next, []);
+      assert.equal(
+        (
+          await db.query("select * from public.attendance where lesson_id=$1", [
+            id(310),
+          ])
+        ).rows.length,
+        oldMarks.length,
+      );
+      assert.equal(
+        (
+          await db.query("select * from public.attendance where lesson_id=$1", [
+            next.id,
+          ])
+        ).rows.length,
+        0,
+      );
+      await as(3);
+      await db.query(
+        "update public.students set in_leveling=false where class_id=$1",
+        [previous.class_id],
+      );
+      await as(2);
+      await assert.rejects(save(next, []), /nivelamento/);
+      await save(next, nextMarks);
+      assert.equal(
+        (
+          await db.query("select * from public.attendance where lesson_id=$1", [
+            next.id,
+          ])
+        ).rows.length,
+        nextMarks.length,
+      );
+    },
+  );
+  await t.test(
     "calendário pré-carrega 2027, restringe unidades e audita recessos",
     async () => {
       await db.exec(
